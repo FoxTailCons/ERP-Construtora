@@ -7,7 +7,7 @@ const arquivoDocumentoSchema = new mongoose.Schema({
   tipoMime: { type: String, required: true, trim: true },
   tamanho: { type: Number, required: true, min: 0 },
   url: { type: String, required: true, trim: true },
-  provedor: { type: String, enum: ['local', 's3', 'gcs', 'azure'], default: 'local' },
+  provedor: { type: String, enum: ['local', 's3', 'gcs', 'azure', 'gridfs', 'externo'], default: 'local' }, // 'gridfs' = bytes no MongoDB via GridFS (integração Mimo); 'externo' = só a URL, bytes fora do sistema
   caminho: { type: String, trim: true },
   hash: { type: String, required: true, trim: true, lowercase: true, index: true }, // Hash for duplicate detection
   entidadeTipo: { type: String, required: true, trim: true },

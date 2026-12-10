@@ -20,6 +20,11 @@ const lancamentoSchema = new mongoose.Schema({
   numeroParcela: { type: Number, min: 1 },
   formaPagamento: String,
   observacoes: String,
+  // Dados de abastecimento (rota POST /api/despesas e integração Mimo).
+  // Antes estes campos eram enviados pela rota mas descartados em silêncio
+  // pelo Mongoose (strict mode), pois não existiam no schema.
+  placa: String,
+  litros: { type: Number, min: 0 },
   deletedAt: { type: Date, default: null }
 }, { timestamps: true });
 
