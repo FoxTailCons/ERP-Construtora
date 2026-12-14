@@ -3,6 +3,30 @@ import { getLlmRouter } from '../llm/index.js';
 
 const CONFIDENCE_THRESHOLD = Number(process.env.LLM_RECEIPT_CONFIDENCE_THRESHOLD || 0.7);
 
+/**
+ * Modo mock/demo: só existe atrás da flag explícita ALLOW_MOCK_LLM=true.
+ * Desligado por padrão. O mock INVENTA dados fictícios (ex.: R$ 280,50,
+ * "Auto Posto XYZ (demo)") — serve apenas para desenvolvimento/teste e
+ * NUNCA deve estar ligado em produção. Sem LLM configurado e sem a flag,
+ * a extração FALHA explicitamente (erro llm_unavailable) em vez de
+ * inventar dados. A extração real é coberta pela Mimo externamente, via
+ * POST /api/integrations/mimo/despesa — o repo não precisa de chave
+ * OpenAI/Gemini para funcionar.
+ */
+export function mockLlmPermitido() {
+  return process.env.ALLOW_MOCK_LLM === 'true';
+}
+
+export function erroLlmIndisponivel() {
+  const err = new Error(
+    'Nenhum provedor de LLM configurado para OCR. Configure OPENAI_API_KEY ou GEMINI_API_KEY, ' +
+    'ou ative ALLOW_MOCK_LLM=true apenas em desenvolvimento/teste (o modo mock retorna dados fictícios).'
+  );
+  err.code = 'llm_unavailable';
+  err.status = 503;
+  return err;
+}
+
 function normalizarConfidence(value) {
   const n = Number(value);
   if (Number.isFinite(n)) {
@@ -74,12 +98,16 @@ async function normalizarImagemBase64(input) {
 
 /**
  * Vision via LlmRouter: OpenAI cloud-first → Ollama vision fallback.
- * Sem provider → modo demo.
+ * Sem provider e sem ALLOW_MOCK_LLM=true → falha explícita (llm_unavailable),
+ * nunca retorna dados fictícios.
  */
 async function processarComLLM(base64OrUrl, prompt) {
   const health = await getLlmRouter().health();
   if (!health.cloud && !health.ollama) {
-    return { isDemo: true, demo: true, confidence: 0.3 };
+    if (mockLlmPermitido()) {
+      return { isDemo: true, demo: true, confidence: 0.3 };
+    }
+    throw erroLlmIndisponivel();
   }
 
   const base64 = await normalizarImagemBase64(base64OrUrl);
@@ -106,7 +134,8 @@ async function processarComLLM(base64OrUrl, prompt) {
   } catch (err) {
     console.error('[extratorFoto] vision failed:', err.message);
     if (err.code === 'provider_down') {
-      return { isDemo: true, demo: true, confidence: 0.3, error: err.message };
+      // Provedor caiu no meio da chamada: falha explícita, sem dados fictícios.
+      throw erroLlmIndisponivel();
     }
     throw err;
   }
@@ -220,6 +249,10 @@ export function obrasAtivas(empresaId) {
 export async function analisarImagem(base64) {
   const health = await getLlmRouter().health();
   if (!health.cloud && !health.ollama) {
+    if (!mockLlmPermitido()) {
+      throw erroLlmIndisponivel();
+    }
+    // Modo mock explícito (ALLOW_MOCK_LLM=true): fixture fictícia, marcada isDemo.
     return comMetadadosConfianca({
       tipo: 'comprovante_abastecimento',
       dados: {

@@ -9,7 +9,7 @@ const auditoriaSchema = new mongoose.Schema({
   documentoId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true }, // reference to the document
   antes: { type: mongoose.Schema.Types.Mixed }, // state before change
   depois: { type: mongoose.Schema.Types.Mixed }, // state after change
-  origem: { type: String, enum: ['sistema', 'whatsapp'], default: 'sistema' }, // where the action originated
+  origem: { type: String, enum: ['sistema', 'whatsapp', 'mimo'], default: 'sistema' }, // where the action originated ('mimo' = integração via API key)
   ocorridoEm: { type: Date, default: Date.now, index: true }
 }, { timestamps: true });
 
